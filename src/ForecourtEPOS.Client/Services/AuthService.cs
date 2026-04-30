@@ -1,4 +1,6 @@
 using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.JSInterop;
 
@@ -50,6 +52,39 @@ public class AuthService
         if (!string.IsNullOrEmpty(token))
         {
             CurrentToken = token;
+            // Parse claims from the JWT payload so username/role survive page refresh
+            ParseJwtClaims(token);
+            AuthStateChanged?.Invoke();
+        }
+    }
+
+    private void ParseJwtClaims(string token)
+    {
+        try
+        {
+            var parts = token.Split('.');
+            if (parts.Length != 3) return;
+
+            // Base64Url decode the payload
+            var payload = parts[1];
+            // Pad to multiple of 4
+            payload = payload.PadRight(payload.Length + (4 - payload.Length % 4) % 4, '=');
+            var jsonBytes = Convert.FromBase64String(payload.Replace('-', '+').Replace('_', '/'));
+            var json = Encoding.UTF8.GetString(jsonBytes);
+
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+
+            // Try standard claim names used by .NET JWT
+            if (root.TryGetProperty("http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name", out var nameProp))
+                CurrentUsername = nameProp.GetString();
+
+            if (root.TryGetProperty("http://schemas.microsoft.com/ws/2008/06/identity/claims/role", out var roleProp))
+                CurrentRole = roleProp.GetString();
+        }
+        catch
+        {
+            // If JWT parsing fails, leave username/role null — token may still be valid
         }
     }
 

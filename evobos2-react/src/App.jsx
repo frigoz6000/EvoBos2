@@ -10,6 +10,8 @@ import SalesPage from './pages/SalesPage'
 import DepartmentsPage from './pages/DepartmentsPage'
 import CustomersPage from './pages/CustomersPage'
 import SalesByItemPage from './pages/SalesByItemPage'
+import LoginPage from './pages/LoginPage'
+import { getToken, logout } from './api'
 
 const navItems = [
   { to: '/', icon: 'bi-speedometer2', label: 'Dashboard', end: true },
@@ -24,7 +26,17 @@ const navItems = [
 
 export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [authed, setAuthed] = useState(!!getToken())
   const navigate = useNavigate()
+
+  if (!authed) {
+    return <LoginPage onLogin={() => setAuthed(true)} />
+  }
+
+  const handleLogout = () => {
+    logout()
+    setAuthed(false)
+  }
 
   const handleSearch = e => {
     if (e.key === 'Enter' && e.target.value.trim()) {
@@ -89,6 +101,13 @@ export default function App() {
               <i className="bi bi-circle-fill me-1" style={{ fontSize: '0.5rem' }} />
               Connected
             </span>
+            <button
+              className="btn btn-sm btn-outline-secondary"
+              onClick={handleLogout}
+              title="Sign out"
+            >
+              <i className="bi bi-box-arrow-right" />
+            </button>
           </div>
         </header>
 

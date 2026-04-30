@@ -1,3 +1,0 @@
-﻿<Project>
-  <Import Project="..\build\ForecourtEPOS.API.props" />
-</Project>

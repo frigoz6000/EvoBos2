@@ -9,35 +9,44 @@
         <h2 class="login-title">Forecourt EPOS</h2>
         <p class="login-subtitle">Sign in to continue</p>
 
-        <EditForm Model="@_model" OnValidSubmit="HandleLogin">
-            <DataAnnotationsValidator />
+        <div class="form-group">
+            <label for="username">Username</label>
+            <input id="username"
+                   type="text"
+                   class="form-control"
+                   value="@_username"
+                   @oninput="e => _username = e.Value?.ToString() ?? string.Empty"
+                   placeholder="Enter username"
+                   disabled="@_loading" />
+        </div>
 
-            <div class="form-group">
-                <label for="username">Username</label>
-                <input id="username" type="text" class="form-control" @bind="_model.Username" placeholder="Enter username" />
-            </div>
+        <div class="form-group mt-3">
+            <label for="password">Password</label>
+            <input id="password"
+                   type="password"
+                   class="form-control"
+                   value="@_password"
+                   @oninput="e => _password = e.Value?.ToString() ?? string.Empty"
+                   placeholder="Enter password"
+                   disabled="@_loading"
+                   @onkeydown="HandleKeyDown" />
+        </div>
 
-            <div class="form-group mt-3">
-                <label for="password">Password</label>
-                <input id="password" type="password" class="form-control" @bind="_model.Password" placeholder="Enter password" />
-            </div>
+        @if (!string.IsNullOrEmpty(_error))
+        {
+            <div class="alert alert-danger mt-3">@_error</div>
+        }
 
-            @if (!string.IsNullOrEmpty(_error))
+        <button type="button" class="btn btn-primary w-100 mt-4" @onclick="HandleLogin" disabled="@_loading">
+            @if (_loading)
             {
-                <div class="alert alert-danger mt-3">@_error</div>
+                <span>Signing in...</span>
             }
-
-            <button type="submit" class="btn btn-primary w-100 mt-4" disabled="@_loading">
-                @if (_loading)
-                {
-                    <span>Signing in...</span>
-                }
-                else
-                {
-                    <span>Sign In</span>
-                }
-            </button>
-        </EditForm>
+            else
+            {
+                <span>Sign In</span>
+            }
+        </button>
     </div>
 </div>
 
@@ -80,24 +89,36 @@
 </style>
 
 @code {
-    private readonly LoginModel _model = new();
+    private string _username = string.Empty;
+    private string _password = string.Empty;
     private string? _error;
     private bool _loading;
 
     protected override async Task OnInitializedAsync()
     {
-        await AuthService.InitializeAsync();
         if (AuthService.IsAuthenticated)
             Nav.NavigateTo("/");
     }
 
+    private async Task HandleKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+            await HandleLogin();
+    }
+
     private async Task HandleLogin()
     {
+        if (string.IsNullOrWhiteSpace(_username) || string.IsNullOrWhiteSpace(_password))
+        {
+            _error = "Please enter your username and password.";
+            return;
+        }
+
         _loading = true;
         _error = null;
         StateHasChanged();
 
-        var (success, error) = await AuthService.LoginAsync(_model.Username, _model.Password);
+        var (success, error) = await AuthService.LoginAsync(_username, _password);
 
         if (success)
         {
@@ -108,11 +129,5 @@
             _error = error;
             _loading = false;
         }
-    }
-
-    private class LoginModel
-    {
-        public string Username { get; set; } = string.Empty;
-        public string Password { get; set; } = string.Empty;
     }
 }

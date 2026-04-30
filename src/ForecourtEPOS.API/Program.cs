@@ -5,6 +5,7 @@ using ForecourtEPOS.Infrastructure.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc.Authorization;
+using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
@@ -109,8 +110,15 @@ if (app.Environment.IsDevelopment())
 app.UseCors();
 
 // Serve Blazor frontend from wwwroot
+// Add MIME types for Blazor WASM framework files that ASP.NET Core doesn't map by default
+var contentTypeProvider = new FileExtensionContentTypeProvider();
+contentTypeProvider.Mappings[".dat"] = "application/octet-stream";
+contentTypeProvider.Mappings[".blat"] = "application/octet-stream";
+contentTypeProvider.Mappings[".pdb"] = "application/octet-stream";
+contentTypeProvider.Mappings[".wasm"] = "application/wasm";
+
 app.UseDefaultFiles();
-app.UseStaticFiles();
+app.UseStaticFiles(new StaticFileOptions { ContentTypeProvider = contentTypeProvider });
 
 app.UseAuthentication();
 app.UseAuthorization();
