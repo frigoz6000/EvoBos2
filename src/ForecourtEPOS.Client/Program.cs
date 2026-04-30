@@ -10,17 +10,34 @@ builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");
 
 var apiBase = builder.Configuration["ApiBaseUrl"] ?? "http://localhost:5000/";
-builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri(apiBase) });
+var apiBaseUri = new Uri(apiBase);
+
+// AuthService uses its own internal HttpClient for the login call only.
+// It exposes CurrentToken, which AuthMessageHandler reads on every outgoing request.
+builder.Services.AddSingleton<AuthService>(sp =>
+    new AuthService(sp.GetRequiredService<Microsoft.JSInterop.IJSRuntime>(), apiBaseUri));
+
+// Build the shared HttpClient with AuthMessageHandler in the pipeline.
+// The handler reads AuthService.CurrentToken on every request — no instance-sharing ambiguity.
+builder.Services.AddSingleton(sp =>
+{
+    var authService = sp.GetRequiredService<AuthService>();
+    var handler = new AuthMessageHandler(authService)
+    {
+        InnerHandler = new HttpClientHandler()
+    };
+    return new HttpClient(handler) { BaseAddress = apiBaseUri };
+});
+
 builder.Services.AddScoped<EposApiService>();
 
-// Auth services
-builder.Services.AddScoped<AuthService>();
+// Blazor auth wiring
 builder.Services.AddScoped<AuthenticationStateProvider, CustomAuthStateProvider>();
 builder.Services.AddAuthorizationCore();
 
 var host = builder.Build();
 
-// Restore token from localStorage before rendering
+// Restore token from localStorage before first render
 var authService = host.Services.GetRequiredService<AuthService>();
 await authService.InitializeAsync();
 

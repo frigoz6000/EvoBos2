@@ -69,15 +69,25 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        var pumps = await Api.GetPumpsAsync();
-        _totalPumps = pumps?.Count ?? 0;
-        _pumpsAvailable = pumps?.Count(p => p.Status == PumpStatus.Available) ?? 0;
+        try
+        {
+            var pumps = await Api.GetPumpsAsync();
+            _totalPumps = pumps?.Count ?? 0;
+            _pumpsAvailable = pumps?.Count(p => p.Status == PumpStatus.Available) ?? 0;
 
-        var today = DateTime.Today;
-        var sales = await Api.GetSalesAsync(today, today.AddDays(1));
-        _todaySalesCount = sales?.Count ?? 0;
+            var today = DateTime.Today;
+            var sales = await Api.GetSalesAsync(today, today.AddDays(1));
+            _todaySalesCount = sales?.Count ?? 0;
 
-        _currentShift = await Api.GetCurrentShiftAsync();
-        _loading = false;
+            _currentShift = await Api.GetCurrentShiftAsync();
+        }
+        catch (HttpRequestException)
+        {
+            // API errors are handled silently; AuthMessageHandler redirects on 401
+        }
+        finally
+        {
+            _loading = false;
+        }
     }
 }

@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("ForecourtEPOS.API")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+5fd5ec66a2bbd3337ed489da78318fd3e1cb85f2")]
 [assembly: System.Reflection.AssemblyProductAttribute("ForecourtEPOS.API")]
 [assembly: System.Reflection.AssemblyTitleAttribute("ForecourtEPOS.API")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

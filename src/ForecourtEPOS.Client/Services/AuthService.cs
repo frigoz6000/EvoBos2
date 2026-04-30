@@ -1,4 +1,3 @@
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json.Serialization;
 using Microsoft.JSInterop;
@@ -30,7 +29,8 @@ public class AuthService
     private const string TokenKey = "auth_token";
 
     private readonly IJSRuntime _js;
-    private readonly HttpClient _http;
+    // Dedicated client just for the login call (no auth header needed — endpoint is [AllowAnonymous])
+    private readonly HttpClient _loginClient;
 
     public string? CurrentToken { get; private set; }
     public string? CurrentUsername { get; private set; }
@@ -38,10 +38,10 @@ public class AuthService
 
     public event Action? AuthStateChanged;
 
-    public AuthService(IJSRuntime js, HttpClient http)
+    public AuthService(IJSRuntime js, Uri apiBaseUri)
     {
         _js = js;
-        _http = http;
+        _loginClient = new HttpClient { BaseAddress = apiBaseUri };
     }
 
     public async Task InitializeAsync()
@@ -49,7 +49,7 @@ public class AuthService
         var token = await _js.InvokeAsync<string?>("localStorage.getItem", TokenKey);
         if (!string.IsNullOrEmpty(token))
         {
-            ApplyToken(token);
+            CurrentToken = token;
         }
     }
 
@@ -57,7 +57,7 @@ public class AuthService
     {
         try
         {
-            var response = await _http.PostAsJsonAsync("api/auth/login", new LoginRequest
+            var response = await _loginClient.PostAsJsonAsync("api/auth/login", new LoginRequest
             {
                 Username = username,
                 Password = password
@@ -70,9 +70,9 @@ public class AuthService
             if (result == null) return (false, "Unexpected server response.");
 
             await _js.InvokeVoidAsync("localStorage.setItem", TokenKey, result.Token);
+            CurrentToken = result.Token;
             CurrentUsername = result.Username;
             CurrentRole = result.Role;
-            ApplyToken(result.Token);
 
             AuthStateChanged?.Invoke();
             return (true, null);
@@ -89,16 +89,8 @@ public class AuthService
         CurrentToken = null;
         CurrentUsername = null;
         CurrentRole = null;
-        _http.DefaultRequestHeaders.Authorization = null;
         AuthStateChanged?.Invoke();
     }
 
     public bool IsAuthenticated => !string.IsNullOrEmpty(CurrentToken);
-
-    private void ApplyToken(string token)
-    {
-        CurrentToken = token;
-        _http.DefaultRequestHeaders.Authorization =
-            new AuthenticationHeaderValue("Bearer", token);
-    }
 }

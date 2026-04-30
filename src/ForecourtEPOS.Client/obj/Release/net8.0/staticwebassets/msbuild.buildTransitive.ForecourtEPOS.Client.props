@@ -1,0 +1,3 @@
+﻿<Project>
+  <Import Project="..\buildMultiTargeting\ForecourtEPOS.Client.props" />
+</Project>

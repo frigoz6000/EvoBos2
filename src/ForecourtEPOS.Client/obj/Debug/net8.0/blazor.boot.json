@@ -1,7 +1,7 @@
 {
   "mainAssemblyName": "ForecourtEPOS.Client",
   "resources": {
-    "hash": "sha256-0Dv7iVs/2YTG55BL6/v3GLNHMeSyBYOfaL4C5mSRleI=",
+    "hash": "sha256-mTiv5pC/C7fyU66nwuJb6bcMz777IEPlKVA/hIs7eOg=",
     "jsModuleNative": {
       "dotnet.native.8.0.1.iyd462nvtq.js": "sha256-SGOlISx+3G4kkvpC9Uq3qoPGsnjxGmW61QBev0lyI5U="
     },
@@ -209,10 +209,10 @@
       "mscorlib.wasm": "sha256-EpWTfh4m/hEcXRFYMCR9YeYHwdUJgcm1laBaxWfq2S4=",
       "netstandard.wasm": "sha256-2kH24/YfHmU3B4eYRyRmiwebYROM4+B9eDWKvMnUdP8=",
       "System.Private.CoreLib.wasm": "sha256-CsySKiP7HYY1pS8LTDE60EkqiX5oHb3WoEZHDNd1yK0=",
-      "ForecourtEPOS.Client.wasm": "sha256-wuxPYH9t8o533kHwAlIHqkJ4cGHU7amhO6jTyc5GOxc="
+      "ForecourtEPOS.Client.wasm": "sha256-5Vzgu6zdketzAJL1dd5Oilp//mKgTi0xI4UuXzj5CVQ="
     },
     "pdb": {
-      "ForecourtEPOS.Client.pdb": "sha256-/SZUpJi+T+26q+knO9S1wkq4jx85s8Prm1W2xT62YCU="
+      "ForecourtEPOS.Client.pdb": "sha256-Jwh/e+ofrClYab8T89Ep20NUOrADYyodHu63JZFkGjQ="
     }
   },
   "cacheBootResources": true,
