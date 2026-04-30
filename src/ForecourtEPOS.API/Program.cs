@@ -124,6 +124,39 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 
+// Git push endpoint — requires auth, pushes the repo to GitHub
+app.MapPost("/api/git/push", async (HttpContext ctx) =>
+{
+    // Walk up from the API project directory to find the git root
+    var repoRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
+    var gitDir = Path.Combine(repoRoot, ".git");
+    if (!Directory.Exists(gitDir))
+    {
+        // Fallback: try the directory the process was started from
+        repoRoot = Directory.GetCurrentDirectory();
+    }
+
+    var psi = new System.Diagnostics.ProcessStartInfo("git", "push origin master")
+    {
+        WorkingDirectory = repoRoot,
+        RedirectStandardOutput = true,
+        RedirectStandardError = true,
+        UseShellExecute = false,
+        CreateNoWindow = true,
+    };
+
+    using var proc = System.Diagnostics.Process.Start(psi)!;
+    var stdout = await proc.StandardOutput.ReadToEndAsync();
+    var stderr = await proc.StandardError.ReadToEndAsync();
+    await proc.WaitForExitAsync();
+
+    var output = (stdout + stderr).Trim();
+    if (proc.ExitCode == 0)
+        return Results.Ok(new { success = true, message = "Pushed to GitHub successfully.", output });
+    else
+        return Results.Json(new { success = false, message = "Git push failed.", output }, statusCode: 500);
+}).RequireAuthorization();
+
 // Fallback to index.html for Blazor client-side routing
 app.MapFallbackToFile("index.html");
 

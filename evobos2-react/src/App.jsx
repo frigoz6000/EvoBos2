@@ -24,10 +24,37 @@ const navItems = [
   { to: '/admin', icon: 'bi-tools', label: 'Admin' },
 ]
 
+async function pushToGitHub() {
+  const res = await fetch('/api/git/push', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${localStorage.getItem('evobos2_token')}`,
+    },
+  })
+  const data = await res.json().catch(() => ({}))
+  return { ok: res.ok, message: data.message || (res.ok ? 'Pushed!' : 'Push failed.') }
+}
+
 export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [authed, setAuthed] = useState(!!getToken())
+  const [pushing, setPushing] = useState(false)
+  const [pushStatus, setPushStatus] = useState(null) // null | 'ok' | 'err'
   const navigate = useNavigate()
+
+  const handleUpload = async () => {
+    setPushing(true)
+    setPushStatus(null)
+    try {
+      const { ok } = await pushToGitHub()
+      setPushStatus(ok ? 'ok' : 'err')
+    } catch {
+      setPushStatus('err')
+    } finally {
+      setPushing(false)
+      setTimeout(() => setPushStatus(null), 3000)
+    }
+  }
 
   if (!authed) {
     return <LoginPage onLogin={() => setAuthed(true)} />
@@ -101,6 +128,21 @@ export default function App() {
               <i className="bi bi-circle-fill me-1" style={{ fontSize: '0.5rem' }} />
               Connected
             </span>
+            <button
+              className={`btn btn-sm ${pushStatus === 'ok' ? 'btn-success' : pushStatus === 'err' ? 'btn-danger' : 'btn-outline-primary'}`}
+              onClick={handleUpload}
+              disabled={pushing}
+              title="Upload to GitHub"
+            >
+              {pushing
+                ? <><span className="spinner-border spinner-border-sm me-1" role="status" /><span>Uploading...</span></>
+                : pushStatus === 'ok'
+                  ? <><i className="bi bi-check-lg me-1" />Uploaded</>
+                  : pushStatus === 'err'
+                    ? <><i className="bi bi-exclamation-triangle me-1" />Failed</>
+                    : <><i className="bi bi-cloud-upload me-1" />Upload</>
+              }
+            </button>
             <button
               className="btn btn-sm btn-outline-secondary"
               onClick={handleLogout}
