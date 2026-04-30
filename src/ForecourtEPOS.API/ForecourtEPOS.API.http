@@ -1,0 +1,6 @@
+@ForecourtEPOS.API_HostAddress = http://localhost:5287
+
+GET {{ForecourtEPOS.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

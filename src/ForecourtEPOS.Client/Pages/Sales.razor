@@ -1,0 +1,84 @@
+@page "/sales"
+@attribute [Authorize]
+@using ForecourtEPOS.Client.Models
+@using ForecourtEPOS.Client.Services
+@inject EposApiService Api
+
+<PageTitle>Sales</PageTitle>
+
+<h1>&#128179; Sales</h1>
+
+<div class="mb-3 d-flex gap-2 align-items-center">
+    <label>From:</label>
+    <input type="date" class="form-control" style="max-width:160px"
+           @bind="_from" @bind:format="yyyy-MM-dd" />
+    <label>To:</label>
+    <input type="date" class="form-control" style="max-width:160px"
+           @bind="_to" @bind:format="yyyy-MM-dd" />
+    <button class="btn btn-primary" @onclick="LoadSales">Search</button>
+</div>
+
+@if (_loading)
+{
+    <p>Loading sales...</p>
+}
+else if (_sales == null || !_sales.Any())
+{
+    <p>No sales found for the selected period.</p>
+}
+else
+{
+    <p class="text-muted">@_sales.Count transaction(s) | Total: <strong>@_sales.Sum(s => s.TotalAmount).ToString("C")</strong></p>
+
+    <table class="table table-hover table-sm">
+        <thead>
+            <tr>
+                <th>Receipt</th>
+                <th>Time</th>
+                <th>Cashier</th>
+                <th>Payment</th>
+                <th class="text-end">Total</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var sale in _sales.OrderByDescending(s => s.Timestamp))
+            {
+                <tr class="@(sale.Status == SaleStatus.Voided ? "table-danger" : "")">
+                    <td><code>@sale.ReceiptNumber</code></td>
+                    <td>@sale.Timestamp.ToLocalTime().ToString("dd/MM HH:mm")</td>
+                    <td>@sale.CashierName</td>
+                    <td>@sale.PaymentMethod</td>
+                    <td class="text-end">@sale.TotalAmount.ToString("C")</td>
+                    <td>
+                        <span class="badge @GetSaleStatusBadge(sale.Status)">@sale.Status</span>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private bool _loading = true;
+    private DateTime _from = DateTime.Today;
+    private DateTime _to = DateTime.Today;
+    private IList<SaleDto>? _sales;
+
+    protected override async Task OnInitializedAsync() => await LoadSales();
+
+    private async Task LoadSales()
+    {
+        _loading = true;
+        _sales = await Api.GetSalesAsync(_from, _to.AddDays(1));
+        _loading = false;
+    }
+
+    private static string GetSaleStatusBadge(SaleStatus status) => status switch
+    {
+        SaleStatus.Completed => "bg-success",
+        SaleStatus.Open => "bg-info",
+        SaleStatus.Voided => "bg-danger",
+        _ => "bg-secondary"
+    };
+}

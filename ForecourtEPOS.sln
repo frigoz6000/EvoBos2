@@ -1,0 +1,55 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{4838D223-53D1-48A0-842D-5AB42E5AAD96}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ForecourtEPOS.Domain", "src\ForecourtEPOS.Domain\ForecourtEPOS.Domain.csproj", "{F770AB8C-B57D-4363-9EA5-FEE559CBCAFF}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ForecourtEPOS.Application", "src\ForecourtEPOS.Application\ForecourtEPOS.Application.csproj", "{20577DB6-A8EE-46D6-A318-9965D0FF36CF}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ForecourtEPOS.Infrastructure", "src\ForecourtEPOS.Infrastructure\ForecourtEPOS.Infrastructure.csproj", "{2945FD9E-3B60-4F73-BDDD-0ABBF1C31E10}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ForecourtEPOS.API", "src\ForecourtEPOS.API\ForecourtEPOS.API.csproj", "{FB715677-47E2-4EE3-92B8-C86C25DE0319}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ForecourtEPOS.Client", "src\ForecourtEPOS.Client\ForecourtEPOS.Client.csproj", "{98995229-7606-492E-B511-3CAF65B71BD5}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{F770AB8C-B57D-4363-9EA5-FEE559CBCAFF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F770AB8C-B57D-4363-9EA5-FEE559CBCAFF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F770AB8C-B57D-4363-9EA5-FEE559CBCAFF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F770AB8C-B57D-4363-9EA5-FEE559CBCAFF}.Release|Any CPU.Build.0 = Release|Any CPU
+		{20577DB6-A8EE-46D6-A318-9965D0FF36CF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{20577DB6-A8EE-46D6-A318-9965D0FF36CF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{20577DB6-A8EE-46D6-A318-9965D0FF36CF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{20577DB6-A8EE-46D6-A318-9965D0FF36CF}.Release|Any CPU.Build.0 = Release|Any CPU
+		{2945FD9E-3B60-4F73-BDDD-0ABBF1C31E10}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2945FD9E-3B60-4F73-BDDD-0ABBF1C31E10}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2945FD9E-3B60-4F73-BDDD-0ABBF1C31E10}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{2945FD9E-3B60-4F73-BDDD-0ABBF1C31E10}.Release|Any CPU.Build.0 = Release|Any CPU
+		{FB715677-47E2-4EE3-92B8-C86C25DE0319}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{FB715677-47E2-4EE3-92B8-C86C25DE0319}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{FB715677-47E2-4EE3-92B8-C86C25DE0319}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{FB715677-47E2-4EE3-92B8-C86C25DE0319}.Release|Any CPU.Build.0 = Release|Any CPU
+		{98995229-7606-492E-B511-3CAF65B71BD5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{98995229-7606-492E-B511-3CAF65B71BD5}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{98995229-7606-492E-B511-3CAF65B71BD5}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{98995229-7606-492E-B511-3CAF65B71BD5}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{F770AB8C-B57D-4363-9EA5-FEE559CBCAFF} = {4838D223-53D1-48A0-842D-5AB42E5AAD96}
+		{20577DB6-A8EE-46D6-A318-9965D0FF36CF} = {4838D223-53D1-48A0-842D-5AB42E5AAD96}
+		{2945FD9E-3B60-4F73-BDDD-0ABBF1C31E10} = {4838D223-53D1-48A0-842D-5AB42E5AAD96}
+		{FB715677-47E2-4EE3-92B8-C86C25DE0319} = {4838D223-53D1-48A0-842D-5AB42E5AAD96}
+		{98995229-7606-492E-B511-3CAF65B71BD5} = {4838D223-53D1-48A0-842D-5AB42E5AAD96}
+	EndGlobalSection
+EndGlobal

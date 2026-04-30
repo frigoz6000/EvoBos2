@@ -1,0 +1,118 @@
+@page "/pumps"
+@attribute [Authorize]
+@using ForecourtEPOS.Client.Models
+@using ForecourtEPOS.Client.Services
+@inject EposApiService Api
+
+<PageTitle>Pumps</PageTitle>
+
+<h1>&#9981; Pumps</h1>
+
+@if (_loading)
+{
+    <p>Loading pumps...</p>
+}
+else if (_pumps == null || !_pumps.Any())
+{
+    <p>No pumps found.</p>
+}
+else
+{
+    <div class="row g-3">
+        @foreach (var pump in _pumps)
+        {
+            <div class="col-md-4">
+                <div class="card h-100">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <strong>Pump @pump.PumpNumber</strong>
+                        <span class="badge @GetStatusBadge(pump.Status)">@pump.Status</span>
+                    </div>
+                    <div class="card-body">
+                        <p class="mb-1">@pump.FuelGradeName</p>
+                        <p class="text-muted small mb-3">@pump.Description</p>
+
+                        @if (pump.Status == PumpStatus.Available)
+                        {
+                            <button class="btn btn-sm btn-success w-100"
+                                    @onclick="() => AuthorisePump(pump.Id)"
+                                    disabled="@_busy">
+                                Authorise
+                            </button>
+                        }
+                        else if (pump.Status == PumpStatus.Delivering)
+                        {
+                            <div class="input-group input-group-sm">
+                                <input type="number" class="form-control" step="0.001"
+                                       @bind="_litresMap[pump.Id]" placeholder="Litres" />
+                                <button class="btn btn-warning"
+                                        @onclick="() => CompletePump(pump.Id)"
+                                        disabled="@_busy">
+                                    Complete
+                                </button>
+                            </div>
+                        }
+                        else if (pump.Status == PumpStatus.Authorised)
+                        {
+                            <p class="text-center text-warning mb-0"><em>Awaiting delivery...</em></p>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    @if (_lastTransaction != null)
+    {
+        <div class="alert alert-success mt-4">
+            Last transaction — Pump @_lastTransaction.PumpNumber:
+            @_lastTransaction.VolumeLitres.ToString("N3") L of @_lastTransaction.FuelGradeName
+            = @_lastTransaction.TotalAmount.ToString("C")
+        </div>
+    }
+}
+
+@code {
+    private bool _loading = true;
+    private bool _busy;
+    private IList<PumpDto>? _pumps;
+    private FuelTransactionSummaryDto? _lastTransaction;
+    private Dictionary<int, decimal> _litresMap = new();
+
+    protected override async Task OnInitializedAsync() => await LoadPumps();
+
+    private async Task LoadPumps()
+    {
+        _loading = true;
+        _pumps = await Api.GetPumpsAsync();
+        if (_pumps != null)
+            foreach (var p in _pumps.Where(p => !_litresMap.ContainsKey(p.Id)))
+                _litresMap[p.Id] = 0;
+        _loading = false;
+    }
+
+    private async Task AuthorisePump(int pumpId)
+    {
+        _busy = true;
+        await Api.AuthorisePumpAsync(pumpId);
+        await LoadPumps();
+        _busy = false;
+    }
+
+    private async Task CompletePump(int pumpId)
+    {
+        _busy = true;
+        var litres = _litresMap.GetValueOrDefault(pumpId);
+        _lastTransaction = await Api.CompleteFuelDeliveryAsync(pumpId, litres);
+        await LoadPumps();
+        _busy = false;
+    }
+
+    private static string GetStatusBadge(PumpStatus status) => status switch
+    {
+        PumpStatus.Available => "bg-success",
+        PumpStatus.Authorised => "bg-info",
+        PumpStatus.Delivering => "bg-warning text-dark",
+        PumpStatus.Offline => "bg-danger",
+        _ => "bg-secondary"
+    };
+}

@@ -1,0 +1,151 @@
+@page "/reports"
+@attribute [Authorize]
+@using ForecourtEPOS.Client.Models
+@using ForecourtEPOS.Client.Services
+@inject EposApiService Api
+
+<PageTitle>Reports</PageTitle>
+
+<h1>&#128202; Reports</h1>
+
+@if (_loading)
+{
+    <p>Loading shift data...</p>
+}
+else
+{
+    <div class="row g-3 mb-4">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <strong>Current Shift</strong>
+                    @if (_currentShift != null && !_currentShift.IsClosed)
+                    {
+                        <span class="badge bg-success">Open</span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-secondary">Closed</span>
+                    }
+                </div>
+                <div class="card-body">
+                    @if (_currentShift != null && !_currentShift.IsClosed)
+                    {
+                        <dl class="row mb-0">
+                            <dt class="col-6">Opened By</dt><dd class="col-6">@_currentShift.OpenedBy</dd>
+                            <dt class="col-6">Opened At</dt><dd class="col-6">@_currentShift.OpenedAt.ToLocalTime().ToString("HH:mm")</dd>
+                            <dt class="col-6">Opening Float</dt><dd class="col-6">@_currentShift.OpeningFloat.ToString("C")</dd>
+                            <dt class="col-6">Cash Sales</dt><dd class="col-6">@_currentShift.TotalCashSales.ToString("C")</dd>
+                            <dt class="col-6">Card Sales</dt><dd class="col-6">@_currentShift.TotalCardSales.ToString("C")</dd>
+                            <dt class="col-6">Fuel Sales</dt><dd class="col-6">@_currentShift.TotalFuelSales.ToString("C")</dd>
+                            <dt class="col-6">Transactions</dt><dd class="col-6">@_currentShift.TransactionCount</dd>
+                        </dl>
+                        <div class="d-flex gap-2 mt-3">
+                            <input type="number" class="form-control form-control-sm" style="max-width:120px"
+                                   placeholder="Closing float" @bind="_closingFloat" step="0.01" />
+                            <input type="text" class="form-control form-control-sm" style="max-width:150px"
+                                   placeholder="Closed by" @bind="_closedBy" />
+                            <button class="btn btn-sm btn-danger" @onclick="CloseShift" disabled="@_busy">
+                                Close Shift
+                            </button>
+                        </div>
+                    }
+                    else
+                    {
+                        <p>No open shift.</p>
+                        <div class="d-flex gap-2 mt-2">
+                            <input type="number" class="form-control form-control-sm" style="max-width:120px"
+                                   placeholder="Opening float" @bind="_openingFloat" step="0.01" />
+                            <input type="text" class="form-control form-control-sm" style="max-width:150px"
+                                   placeholder="Opened by" @bind="_openedBy" />
+                            <button class="btn btn-sm btn-success" @onclick="OpenShift" disabled="@_busy">
+                                Open Shift
+                            </button>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (_shifts != null && _shifts.Any())
+    {
+        <h5>Shift History</h5>
+        <table class="table table-sm table-hover">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Opened By</th>
+                    <th>Closed By</th>
+                    <th class="text-end">Cash</th>
+                    <th class="text-end">Card</th>
+                    <th class="text-end">Fuel</th>
+                    <th class="text-end">Total</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var shift in _shifts.OrderByDescending(s => s.OpenedAt))
+                {
+                    <tr>
+                        <td>@shift.ShiftDate.ToString("dd/MM/yyyy")</td>
+                        <td>@shift.OpenedBy</td>
+                        <td>@shift.ClosedBy</td>
+                        <td class="text-end">@shift.TotalCashSales.ToString("C")</td>
+                        <td class="text-end">@shift.TotalCardSales.ToString("C")</td>
+                        <td class="text-end">@shift.TotalFuelSales.ToString("C")</td>
+                        <td class="text-end"><strong>@((shift.TotalCashSales + shift.TotalCardSales + shift.TotalFuelSales + shift.TotalProductSales).ToString("C"))</strong></td>
+                        <td><span class="badge @(shift.IsClosed ? "bg-secondary" : "bg-success")">@(shift.IsClosed ? "Closed" : "Open")</span></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+}
+
+@if (!string.IsNullOrEmpty(_message))
+{
+    <div class="alert alert-info mt-3">@_message</div>
+}
+
+@code {
+    private bool _loading = true;
+    private bool _busy;
+    private ShiftReportDto? _currentShift;
+    private IList<ShiftReportDto>? _shifts;
+    private decimal _openingFloat;
+    private string _openedBy = string.Empty;
+    private decimal _closingFloat;
+    private string _closedBy = string.Empty;
+    private string _message = string.Empty;
+
+    protected override async Task OnInitializedAsync() => await LoadData();
+
+    private async Task LoadData()
+    {
+        _loading = true;
+        _currentShift = await Api.GetCurrentShiftAsync();
+        _shifts = await Api.GetShiftsAsync();
+        _loading = false;
+    }
+
+    private async Task OpenShift()
+    {
+        _busy = true;
+        _message = string.Empty;
+        var result = await Api.OpenShiftAsync(_openingFloat, _openedBy);
+        _message = result != null ? "Shift opened successfully." : "Failed to open shift.";
+        await LoadData();
+        _busy = false;
+    }
+
+    private async Task CloseShift()
+    {
+        _busy = true;
+        _message = string.Empty;
+        var result = await Api.CloseShiftAsync(_closingFloat, _closedBy);
+        _message = result != null ? "Shift closed successfully." : "Failed to close shift.";
+        await LoadData();
+        _busy = false;
+    }
+}

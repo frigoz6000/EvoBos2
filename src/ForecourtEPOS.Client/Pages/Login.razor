@@ -1,0 +1,118 @@
+@page "/login"
+@layout EmptyLayout
+@using ForecourtEPOS.Client.Services
+@inject AuthService AuthService
+@inject NavigationManager Nav
+
+<div class="login-container">
+    <div class="login-card">
+        <h2 class="login-title">Forecourt EPOS</h2>
+        <p class="login-subtitle">Sign in to continue</p>
+
+        <EditForm Model="@_model" OnValidSubmit="HandleLogin">
+            <DataAnnotationsValidator />
+
+            <div class="form-group">
+                <label for="username">Username</label>
+                <input id="username" type="text" class="form-control" @bind="_model.Username" placeholder="Enter username" />
+            </div>
+
+            <div class="form-group mt-3">
+                <label for="password">Password</label>
+                <input id="password" type="password" class="form-control" @bind="_model.Password" placeholder="Enter password" />
+            </div>
+
+            @if (!string.IsNullOrEmpty(_error))
+            {
+                <div class="alert alert-danger mt-3">@_error</div>
+            }
+
+            <button type="submit" class="btn btn-primary w-100 mt-4" disabled="@_loading">
+                @if (_loading)
+                {
+                    <span>Signing in...</span>
+                }
+                else
+                {
+                    <span>Sign In</span>
+                }
+            </button>
+        </EditForm>
+    </div>
+</div>
+
+<style>
+    .login-container {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        min-height: 100vh;
+        background: #f0f2f5;
+    }
+
+    .login-card {
+        background: white;
+        border-radius: 8px;
+        padding: 2.5rem;
+        width: 100%;
+        max-width: 400px;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+    }
+
+    .login-title {
+        font-size: 1.75rem;
+        font-weight: 700;
+        color: #1a1a2e;
+        margin-bottom: 0.25rem;
+    }
+
+    .login-subtitle {
+        color: #666;
+        margin-bottom: 2rem;
+    }
+
+    .form-group label {
+        font-weight: 500;
+        color: #333;
+        margin-bottom: 0.4rem;
+        display: block;
+    }
+</style>
+
+@code {
+    private readonly LoginModel _model = new();
+    private string? _error;
+    private bool _loading;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await AuthService.InitializeAsync();
+        if (AuthService.IsAuthenticated)
+            Nav.NavigateTo("/");
+    }
+
+    private async Task HandleLogin()
+    {
+        _loading = true;
+        _error = null;
+        StateHasChanged();
+
+        var (success, error) = await AuthService.LoginAsync(_model.Username, _model.Password);
+
+        if (success)
+        {
+            Nav.NavigateTo("/");
+        }
+        else
+        {
+            _error = error;
+            _loading = false;
+        }
+    }
+
+    private class LoginModel
+    {
+        public string Username { get; set; } = string.Empty;
+        public string Password { get; set; } = string.Empty;
+    }
+}

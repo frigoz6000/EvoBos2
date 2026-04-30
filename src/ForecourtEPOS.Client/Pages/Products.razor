@@ -1,0 +1,82 @@
+@page "/products"
+@attribute [Authorize]
+@using ForecourtEPOS.Client.Models
+@using ForecourtEPOS.Client.Services
+@inject EposApiService Api
+
+<PageTitle>Products</PageTitle>
+
+<h1>&#128722; Products</h1>
+
+<div class="mb-3 d-flex gap-2">
+    <input type="text" class="form-control" style="max-width:300px"
+           placeholder="Search products..." @bind="_search" @bind:event="oninput"
+           @onkeyup="SearchProducts" />
+    <button class="btn btn-outline-secondary" @onclick="LoadProducts">Refresh</button>
+</div>
+
+@if (_loading)
+{
+    <p>Loading products...</p>
+}
+else if (_products == null || !_products.Any())
+{
+    <p>No products found.</p>
+}
+else
+{
+    <table class="table table-hover">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Barcode</th>
+                <th>Category</th>
+                <th class="text-end">Price</th>
+                <th class="text-end">Stock</th>
+                <th>Active</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var product in _products)
+            {
+                <tr class="@(product.StockQuantity < 5 ? "table-warning" : "")">
+                    <td>@product.Name</td>
+                    <td><code>@product.Barcode</code></td>
+                    <td>@product.Category</td>
+                    <td class="text-end">@product.UnitPrice.ToString("C")</td>
+                    <td class="text-end">@product.StockQuantity</td>
+                    <td>@(product.IsActive ? "✓" : "✗")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private bool _loading = true;
+    private string _search = string.Empty;
+    private IList<ProductDto>? _products;
+    private System.Timers.Timer? _debounce;
+
+    protected override async Task OnInitializedAsync() => await LoadProducts();
+
+    private async Task LoadProducts()
+    {
+        _loading = true;
+        _products = await Api.GetProductsAsync(_search.Length > 0 ? _search : null);
+        _loading = false;
+    }
+
+    private void SearchProducts()
+    {
+        _debounce?.Dispose();
+        _debounce = new System.Timers.Timer(300);
+        _debounce.Elapsed += async (_, _) =>
+        {
+            _debounce?.Dispose();
+            await InvokeAsync(LoadProducts);
+        };
+        _debounce.AutoReset = false;
+        _debounce.Start();
+    }
+}

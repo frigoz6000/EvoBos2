@@ -1,0 +1,83 @@
+@page "/"
+@attribute [Authorize]
+@using ForecourtEPOS.Client.Models
+@using ForecourtEPOS.Client.Services
+@inject EposApiService Api
+@inject AuthService AuthService
+
+<PageTitle>Dashboard</PageTitle>
+
+<h1>&#127968; Dashboard</h1>
+<p class="text-muted">Welcome, <strong>@AuthService.CurrentUsername</strong> (@AuthService.CurrentRole)</p>
+
+@if (_loading)
+{
+    <p>Loading...</p>
+}
+else
+{
+    <div class="row g-3 mt-2">
+        <div class="col-md-4">
+            <div class="card text-bg-primary">
+                <div class="card-body">
+                    <h5 class="card-title">Pumps Available</h5>
+                    <p class="card-text display-6">@_pumpsAvailable / @_totalPumps</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card text-bg-success">
+                <div class="card-body">
+                    <h5 class="card-title">Today's Transactions</h5>
+                    <p class="card-text display-6">@_todaySalesCount</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card text-bg-info text-white">
+                <div class="card-body">
+                    <h5 class="card-title">Shift Status</h5>
+                    <p class="card-text display-6">@(_currentShift != null && !_currentShift.IsClosed ? "Open" : "Closed")</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (_currentShift != null && !_currentShift.IsClosed)
+    {
+        <div class="card mt-4">
+            <div class="card-header">Current Shift</div>
+            <div class="card-body">
+                <p>Opened by <strong>@_currentShift.OpenedBy</strong> at @_currentShift.OpenedAt.ToLocalTime().ToString("HH:mm")</p>
+                <p>
+                    Cash: <strong>@_currentShift.TotalCashSales.ToString("C")</strong> &nbsp;|&nbsp;
+                    Card: <strong>@_currentShift.TotalCardSales.ToString("C")</strong> &nbsp;|&nbsp;
+                    Fuel: <strong>@_currentShift.TotalFuelSales.ToString("C")</strong>
+                </p>
+                <p>Transactions: <strong>@_currentShift.TransactionCount</strong></p>
+            </div>
+        </div>
+    }
+}
+
+@code {
+    private bool _loading = true;
+    private int _pumpsAvailable;
+    private int _totalPumps;
+    private int _todaySalesCount;
+    private ShiftReportDto? _currentShift;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var pumps = await Api.GetPumpsAsync();
+        _totalPumps = pumps?.Count ?? 0;
+        _pumpsAvailable = pumps?.Count(p => p.Status == PumpStatus.Available) ?? 0;
+
+        var today = DateTime.Today;
+        var sales = await Api.GetSalesAsync(today, today.AddDays(1));
+        _todaySalesCount = sales?.Count ?? 0;
+
+        _currentShift = await Api.GetCurrentShiftAsync();
+        _loading = false;
+    }
+}
