@@ -5,12 +5,12 @@ using Microsoft.EntityFrameworkCore;
 namespace ForecourtEPOS.API.Controllers;
 
 [ApiController]
-[Route("api/evobos2/[controller]")]
+[Route("api/evobos2/site-groups")]
 public class SiteGroupsController : ControllerBase
 {
-    private readonly ForecourtDbContext _db;
+    private readonly EvoBos2DbContext _db;
 
-    public SiteGroupsController(ForecourtDbContext db) => _db = db;
+    public SiteGroupsController(EvoBos2DbContext db) => _db = db;
 
     /// <summary>
     /// Returns all site groups.
@@ -38,8 +38,8 @@ public class SiteGroupsController : ControllerBase
             query = query.Where(s => s.SiteGroupId == siteGroupId.Value);
 
         var sites = await query
-            .OrderBy(s => s.Name)
-            .Select(s => new { s.Id, s.Name, s.SiteGroupId })
+            .OrderBy(s => s.SiteName)
+            .Select(s => new { id = s.SiteId, name = s.SiteName, s.SiteGroupId })
             .ToListAsync();
 
         return Ok(sites);

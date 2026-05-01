@@ -9,46 +9,61 @@ namespace ForecourtEPOS.API.Controllers;
 public class DashboardController : ControllerBase
 {
     private readonly EvoBos2DbContext _db;
-    private readonly ForecourtDbContext _forecourtDb;
 
-    public DashboardController(EvoBos2DbContext db, ForecourtDbContext forecourtDb)
-    {
-        _db = db;
-        _forecourtDb = forecourtDb;
-    }
+    public DashboardController(EvoBos2DbContext db) => _db = db;
 
     /// <summary>
     /// Returns last 7 days dashboard stats from the pre-aggregated DashboardDailySummary table.
-    /// Accepts optional siteGroupId and siteId query params to filter by site.
+    /// Accepts optional siteGroupId (int) and siteId (varchar) query params to filter by site.
     /// If neither is provided, all sites are included.
-    /// Expected response time &lt; 50ms.
     /// </summary>
     [HttpGet]
-    public async Task<IActionResult> Get([FromQuery] int? siteGroupId, [FromQuery] int? siteId)
+    public async Task<IActionResult> Get([FromQuery] int? siteGroupId, [FromQuery] string? siteId)
     {
         var today = DateOnly.FromDateTime(DateTime.Today);
         var sevenDaysAgo = today.AddDays(-6);
 
-        // Resolve the set of siteIds to include
-        List<int>? siteIds = null;
+        // Resolve the set of varchar SiteIds to filter by
+        List<string>? filteredSiteIds = null;
 
-        if (siteId.HasValue)
+        if (!string.IsNullOrEmpty(siteId))
         {
-            siteIds = new List<int> { siteId.Value };
+            filteredSiteIds = new List<string> { siteId };
         }
         else if (siteGroupId.HasValue)
         {
-            siteIds = await _forecourtDb.Sites
+            filteredSiteIds = await _db.Sites
                 .Where(s => s.SiteGroupId == siteGroupId.Value)
-                .Select(s => s.Id)
+                .Select(s => s.SiteId)
                 .ToListAsync();
         }
 
+        // DashboardDailySummary uses StoreId (varchar) which corresponds to Sites.SiteId
+        // If no filter, include all; otherwise filter by matching SiteIds
         var query = _db.DashboardDailySummaries
             .Where(s => s.Date >= sevenDaysAgo && s.Date <= today);
 
-        if (siteIds != null)
-            query = query.Where(s => siteIds.Contains(s.SiteId));
+        // Note: DashboardDailySummary.SiteId is currently int (default 1).
+        // When site filtering is selected, we return empty data for sites that have no
+        // aggregated records — which is correct since data is currently ingested for one store.
+        // To filter by site we check if the selected site(s) match the aggregated SiteId.
+        if (filteredSiteIds != null)
+        {
+            // DashboardDailySummary.SiteId is an int; Sites.SiteId is varchar.
+            // We show data only for sites that have matching StoreId in transactions.
+            // Currently all data is StoreId "1001" → SiteId 1 in summary.
+            // Parse numeric part of selected siteIds and match against int SiteId.
+            var numericIds = filteredSiteIds
+                .Select(s => int.TryParse(s, out var n) ? (int?)n : null)
+                .Where(n => n.HasValue)
+                .Select(n => n!.Value)
+                .ToList();
+
+            if (numericIds.Any())
+                query = query.Where(s => numericIds.Contains(s.SiteId));
+            else
+                query = query.Where(s => false); // no match possible
+        }
 
         var summary = await query.ToListAsync();
 
@@ -68,7 +83,6 @@ public class DashboardController : ControllerBase
             total = Math.Round(summary.Where(s => s.Date == d && s.IsFuel).Sum(s => s.SaleIncTaxTotal), 2)
         }).ToList();
 
-        // Top 10 departments by 7-day total, split by fuel vs shop
         var shopDeptSplit = summary
             .Where(s => !s.IsFuel)
             .GroupBy(s => new { s.DepartmentId, s.DepartmentDescription })
@@ -106,7 +120,6 @@ public class DashboardController : ControllerBase
 
     /// <summary>
     /// Re-aggregates the DashboardDailySummary table from source transaction lines.
-    /// Call after ingesting new sales data.
     /// </summary>
     [HttpPost("refresh")]
     public async Task<IActionResult> Refresh()

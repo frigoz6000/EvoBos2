@@ -16,6 +16,10 @@ public partial class EvoBos2DbContext : DbContext
 
     public virtual DbSet<DashboardDailySummary> DashboardDailySummaries { get; set; }
 
+    public virtual DbSet<EvoBos2SiteGroup> SiteGroups { get; set; }
+
+    public virtual DbSet<EvoBos2Site> Sites { get; set; }
+
     public virtual DbSet<SalesByItem> SalesByItems { get; set; }
 
     public virtual DbSet<SalesTransaction> SalesTransactions { get; set; }
@@ -42,6 +46,24 @@ public partial class EvoBos2DbContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<EvoBos2SiteGroup>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.ToTable("SiteGroups");
+            entity.Property(e => e.Name).HasMaxLength(200).IsRequired().IsUnicode(true);
+        });
+
+        modelBuilder.Entity<EvoBos2Site>(entity =>
+        {
+            entity.HasKey(e => e.SiteId);
+            entity.ToTable("Sites");
+            entity.Property(e => e.SiteId).HasColumnName("SiteId").HasMaxLength(50).IsUnicode(false);
+            entity.Property(e => e.SiteName).HasColumnName("SiteName").HasMaxLength(200).IsUnicode(false);
+            entity.Property(e => e.Address1).HasColumnName("Address1").HasMaxLength(200).IsUnicode(false);
+            entity.Property(e => e.City).HasColumnName("City").HasMaxLength(100).IsUnicode(false);
+            entity.Property(e => e.SiteGroupId).HasColumnName("SiteGroupId");
+        });
+
         modelBuilder.Entity<DashboardDailySummary>(entity =>
         {
             entity.HasKey(e => new { e.Date, e.DepartmentId, e.SiteId });

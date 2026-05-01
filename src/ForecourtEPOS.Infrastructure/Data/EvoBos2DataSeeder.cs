@@ -7,6 +7,7 @@ public static class EvoBos2DataSeeder
 {
     public static async Task SeedAsync(EvoBos2DbContext db)
     {
+        await EnsureSiteTablesAsync(db);
         await EnsureDashboardSummaryTableAsync(db);
         await RefreshDashboardSummaryAsync(db);
         await MoveDataForwardIfNeededAsync(db);
@@ -77,6 +78,55 @@ public static class EvoBos2DataSeeder
         {
             await db.SaveChangesAsync();
         }
+    }
+
+    public static async Task EnsureSiteTablesAsync(EvoBos2DbContext db)
+    {
+        // Ensure SiteGroups table exists and is seeded
+        await db.Database.ExecuteSqlRawAsync(@"
+            IF NOT EXISTS (SELECT 1 FROM sys.tables WHERE name = 'SiteGroups')
+            BEGIN
+                CREATE TABLE SiteGroups (
+                    Id      INT             NOT NULL IDENTITY(1,1),
+                    Name    NVARCHAR(200)   NOT NULL,
+                    CONSTRAINT PK_SiteGroups PRIMARY KEY (Id)
+                );
+            END");
+
+        await db.Database.ExecuteSqlRawAsync(@"
+            IF NOT EXISTS (SELECT 1 FROM SiteGroups)
+            BEGIN
+                SET IDENTITY_INSERT SiteGroups ON;
+                INSERT INTO SiteGroups (Id, Name) VALUES (1,'North'),(2,'South'),(3,'East'),(4,'West');
+                SET IDENTITY_INSERT SiteGroups OFF;
+            END");
+
+        // Add SiteGroupId column to the existing Sites table if it doesn't exist.
+        // Each DDL statement runs separately to avoid SQL Server parse-time column resolution errors.
+        var hasSiteGroupId = await db.Database.ExecuteSqlRawAsync(@"
+            IF NOT EXISTS (
+                SELECT 1 FROM sys.columns
+                WHERE object_id = OBJECT_ID('Sites') AND name = 'SiteGroupId'
+            )
+            BEGIN
+                ALTER TABLE Sites ADD SiteGroupId INT NULL
+                    CONSTRAINT FK_Sites_SiteGroups FOREIGN KEY REFERENCES SiteGroups(Id);
+            END
+            SELECT 0;");
+
+        await db.Database.ExecuteSqlRawAsync(@"
+            IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('Sites') AND name = 'IX_Sites_SiteGroupId')
+                AND EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('Sites') AND name = 'SiteGroupId')
+            BEGIN
+                EXEC('CREATE INDEX IX_Sites_SiteGroupId ON Sites (SiteGroupId)');
+            END
+            SELECT 0;");
+
+        // Randomly assign any unassigned sites across the 4 groups
+        await db.Database.ExecuteSqlRawAsync(@"
+            UPDATE Sites
+            SET SiteGroupId = (ABS(CHECKSUM(NEWID())) % 4) + 1
+            WHERE SiteGroupId IS NULL;");
     }
 
     public static async Task EnsureDashboardSummaryTableAsync(EvoBos2DbContext db)
