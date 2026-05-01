@@ -44,11 +44,12 @@ public partial class EvoBos2DbContext : DbContext
     {
         modelBuilder.Entity<DashboardDailySummary>(entity =>
         {
-            entity.HasKey(e => new { e.Date, e.DepartmentId });
+            entity.HasKey(e => new { e.Date, e.DepartmentId, e.SiteId });
             entity.ToTable("DashboardDailySummary");
             entity.Property(e => e.DepartmentId).HasMaxLength(50).IsUnicode(false);
             entity.Property(e => e.DepartmentDescription).HasMaxLength(100).IsUnicode(false);
             entity.Property(e => e.SaleIncTaxTotal).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.SiteId).HasDefaultValue(1);
         });
 
         modelBuilder.Entity<Customer>(entity =>

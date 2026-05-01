@@ -26,7 +26,7 @@ public static class UserSeeder
                 Username = "areamanager",
                 PasswordHash = PasswordHelper.Hash("Area123!"),
                 Role = UserRole.AreaManager,
-                SiteGroupId = 1,  // North Region
+                SiteGroupId = 1,  // North
                 SiteId = null
             },
             new AppUser

@@ -9,22 +9,48 @@ namespace ForecourtEPOS.API.Controllers;
 public class DashboardController : ControllerBase
 {
     private readonly EvoBos2DbContext _db;
+    private readonly ForecourtDbContext _forecourtDb;
 
-    public DashboardController(EvoBos2DbContext db) => _db = db;
+    public DashboardController(EvoBos2DbContext db, ForecourtDbContext forecourtDb)
+    {
+        _db = db;
+        _forecourtDb = forecourtDb;
+    }
 
     /// <summary>
     /// Returns last 7 days dashboard stats from the pre-aggregated DashboardDailySummary table.
+    /// Accepts optional siteGroupId and siteId query params to filter by site.
+    /// If neither is provided, all sites are included.
     /// Expected response time &lt; 50ms.
     /// </summary>
     [HttpGet]
-    public async Task<IActionResult> Get()
+    public async Task<IActionResult> Get([FromQuery] int? siteGroupId, [FromQuery] int? siteId)
     {
         var today = DateOnly.FromDateTime(DateTime.Today);
         var sevenDaysAgo = today.AddDays(-6);
 
-        var summary = await _db.DashboardDailySummaries
-            .Where(s => s.Date >= sevenDaysAgo && s.Date <= today)
-            .ToListAsync();
+        // Resolve the set of siteIds to include
+        List<int>? siteIds = null;
+
+        if (siteId.HasValue)
+        {
+            siteIds = new List<int> { siteId.Value };
+        }
+        else if (siteGroupId.HasValue)
+        {
+            siteIds = await _forecourtDb.Sites
+                .Where(s => s.SiteGroupId == siteGroupId.Value)
+                .Select(s => s.Id)
+                .ToListAsync();
+        }
+
+        var query = _db.DashboardDailySummaries
+            .Where(s => s.Date >= sevenDaysAgo && s.Date <= today);
+
+        if (siteIds != null)
+            query = query.Where(s => siteIds.Contains(s.SiteId));
+
+        var summary = await query.ToListAsync();
 
         var dates = Enumerable.Range(0, 7)
             .Select(i => sevenDaysAgo.AddDays(i))

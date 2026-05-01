@@ -11,7 +11,7 @@ import DepartmentsPage from './pages/DepartmentsPage'
 import CustomersPage from './pages/CustomersPage'
 import SalesByItemPage from './pages/SalesByItemPage'
 import LoginPage from './pages/LoginPage'
-import { getToken, logout } from './api'
+import { getToken, getCurrentUser, logout } from './api'
 
 const navItems = [
   { to: '/', icon: 'bi-speedometer2', label: 'Dashboard', end: true },
@@ -38,6 +38,7 @@ async function pushToGitHub() {
 export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [authed, setAuthed] = useState(!!getToken())
+  const [currentUser, setCurrentUser] = useState(getCurrentUser())
   const [pushing, setPushing] = useState(false)
   const [pushStatus, setPushStatus] = useState(null) // null | 'ok' | 'err'
   const navigate = useNavigate()
@@ -57,12 +58,13 @@ export default function App() {
   }
 
   if (!authed) {
-    return <LoginPage onLogin={() => setAuthed(true)} />
+    return <LoginPage onLogin={(data) => { setAuthed(true); setCurrentUser(getCurrentUser()) }} />
   }
 
   const handleLogout = () => {
     logout()
     setAuthed(false)
+    setCurrentUser(null)
   }
 
   const handleSearch = e => {
@@ -155,7 +157,7 @@ export default function App() {
 
         <main className="page-content">
           <Routes>
-            <Route path="/" element={<DashboardPage />} />
+            <Route path="/" element={<DashboardPage user={currentUser} />} />
             <Route path="/stock-items" element={<StockItemsPage />} />
             <Route path="/items/:itemId" element={<ItemDetailPage />} />
             <Route path="/item-search" element={<ItemSearchPage />} />

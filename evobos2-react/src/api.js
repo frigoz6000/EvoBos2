@@ -28,13 +28,25 @@ export async function login(username, password) {
   }
   const data = await res.json();
   localStorage.setItem('evobos2_token', data.token);
+  localStorage.setItem('evobos2_user', JSON.stringify({
+    username: data.username,
+    role: data.role,
+    siteGroupId: data.siteGroupId ?? null,
+    siteId: data.siteId ?? null,
+  }));
   return data;
 }
 
 export function logout() {
   localStorage.removeItem('evobos2_token');
+  localStorage.removeItem('evobos2_user');
 }
 
 export function getToken() {
   return localStorage.getItem('evobos2_token');
+}
+
+export function getCurrentUser() {
+  const raw = localStorage.getItem('evobos2_user');
+  return raw ? JSON.parse(raw) : null;
 }

@@ -94,19 +94,31 @@ public static class EvoBos2DataSeeder
                     IsFuel          BIT             NOT NULL,
                     SaleIncTaxTotal DECIMAL(18, 2)  NOT NULL,
                     LineCount       INT             NOT NULL,
-                    CONSTRAINT PK_DashboardDailySummary PRIMARY KEY (Date, DepartmentId)
+                    SiteId          INT             NOT NULL DEFAULT 1,
+                    CONSTRAINT PK_DashboardDailySummary PRIMARY KEY (Date, DepartmentId, SiteId)
                 );
                 CREATE INDEX IX_DashboardDailySummary_Date ON DashboardDailySummary (Date);
+            END
+            ELSE
+            BEGIN
+                -- Add SiteId column if it doesn't exist yet (schema migration)
+                IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('DashboardDailySummary') AND name = 'SiteId')
+                BEGIN
+                    -- Drop old PK before altering
+                    ALTER TABLE DashboardDailySummary DROP CONSTRAINT PK_DashboardDailySummary;
+                    ALTER TABLE DashboardDailySummary ADD SiteId INT NOT NULL DEFAULT 1;
+                    ALTER TABLE DashboardDailySummary ADD CONSTRAINT PK_DashboardDailySummary PRIMARY KEY (Date, DepartmentId, SiteId);
+                END
             END");
     }
 
-    public static async Task RefreshDashboardSummaryAsync(EvoBos2DbContext db)
+    public static async Task RefreshDashboardSummaryAsync(EvoBos2DbContext db, int siteId = 1)
     {
-        await db.Database.ExecuteSqlRawAsync(@"
-            TRUNCATE TABLE DashboardDailySummary;
+        await db.Database.ExecuteSqlAsync($@"
+            DELETE FROM DashboardDailySummary WHERE SiteId = {siteId};
 
             INSERT INTO DashboardDailySummary
-                (Date, Week, Month, Year, DepartmentId, DepartmentDescription, IsFuel, SaleIncTaxTotal, LineCount)
+                (Date, Week, Month, Year, DepartmentId, DepartmentDescription, IsFuel, SaleIncTaxTotal, LineCount, SiteId)
             SELECT
                 stl.BusinessDay         AS Date,
                 t.Week,
@@ -116,7 +128,8 @@ public static class EvoBos2DataSeeder
                 sd.DepartmentDescription,
                 ISNULL(sd.Fuel, 0)      AS IsFuel,
                 SUM(ISNULL(stl.SaleIncTaxAmount, 0)) AS SaleIncTaxTotal,
-                COUNT(*)                AS LineCount
+                COUNT(*)                AS LineCount,
+                {siteId}                AS SiteId
             FROM SalesTransactionLines stl
             INNER JOIN StockDepartments sd ON stl.DepartmentId = sd.DepartmentId
             INNER JOIN Time t ON t.Date = stl.BusinessDay
@@ -154,7 +167,7 @@ public static class EvoBos2DataSeeder
 
             -- Shift the most recent 7 days of data to the current window
             INSERT INTO DashboardDailySummary
-                (Date, Week, Month, Year, DepartmentId, DepartmentDescription, IsFuel, SaleIncTaxTotal, LineCount)
+                (Date, Week, Month, Year, DepartmentId, DepartmentDescription, IsFuel, SaleIncTaxTotal, LineCount, SiteId)
             SELECT
                 DATEADD(DAY, @DayOffset, Date)                      AS Date,
                 DATEPART(WEEK,  DATEADD(DAY, @DayOffset, Date))     AS Week,
@@ -164,7 +177,8 @@ public static class EvoBos2DataSeeder
                 DepartmentDescription,
                 IsFuel,
                 SaleIncTaxTotal,
-                LineCount
+                LineCount,
+                SiteId
             FROM DashboardDailySummary
             WHERE Date BETWEEN @SourceFrom AND @MaxDate;");
     }

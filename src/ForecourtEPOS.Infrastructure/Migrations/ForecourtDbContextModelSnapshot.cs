@@ -550,15 +550,57 @@ namespace ForecourtEPOS.Infrastructure.Migrations
                         {
                             Id = 1,
                             Address = "1 Main Street, Manchester",
-                            Name = "Site Alpha",
+                            Name = "Manchester Central",
                             SiteGroupId = 1
                         },
                         new
                         {
                             Id = 2,
                             Address = "25 High Road, Leeds",
-                            Name = "Site Beta",
+                            Name = "Leeds Headingley",
                             SiteGroupId = 1
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Address = "10 Broad Street, Birmingham",
+                            Name = "Birmingham Broad Street",
+                            SiteGroupId = 2
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Address = "5 Ocean Way, Southampton",
+                            Name = "Southampton Docks",
+                            SiteGroupId = 2
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Address = "30 Canary Wharf, London",
+                            Name = "London Canary Wharf",
+                            SiteGroupId = 3
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Address = "14 Castle Meadow, Norwich",
+                            Name = "Norwich City",
+                            SiteGroupId = 3
+                        },
+                        new
+                        {
+                            Id = 7,
+                            Address = "8 Harbourside, Bristol",
+                            Name = "Bristol Harbourside",
+                            SiteGroupId = 4
+                        },
+                        new
+                        {
+                            Id = 8,
+                            Address = "22 Bay Road, Cardiff",
+                            Name = "Cardiff Bay",
+                            SiteGroupId = 4
                         });
                 });
 
@@ -581,7 +623,22 @@ namespace ForecourtEPOS.Infrastructure.Migrations
                         new
                         {
                             Id = 1,
-                            Name = "North Region"
+                            Name = "North"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Name = "South"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Name = "East"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Name = "West"
                         });
                 });
 

@@ -9,7 +9,8 @@ var builder = WebAssemblyHostBuilder.CreateDefault(args);
 builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");
 
-var apiBase = builder.Configuration["ApiBaseUrl"] ?? "http://localhost:5000/";
+// Use the host's base address so the client works on any port
+var apiBase = builder.Configuration["ApiBaseUrl"] ?? builder.HostEnvironment.BaseAddress;
 var apiBaseUri = new Uri(apiBase);
 
 // AuthService uses its own internal HttpClient for the login call only.

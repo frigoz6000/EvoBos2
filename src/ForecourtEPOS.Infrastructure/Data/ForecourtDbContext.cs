@@ -168,12 +168,21 @@ public class ForecourtDbContext : DbContext
         );
 
         modelBuilder.Entity<SiteGroup>().HasData(
-            new SiteGroup { Id = 1, Name = "North Region" }
+            new SiteGroup { Id = 1, Name = "North" },
+            new SiteGroup { Id = 2, Name = "South" },
+            new SiteGroup { Id = 3, Name = "East" },
+            new SiteGroup { Id = 4, Name = "West" }
         );
 
         modelBuilder.Entity<Site>().HasData(
-            new Site { Id = 1, Name = "Site Alpha", Address = "1 Main Street, Manchester", SiteGroupId = 1 },
-            new Site { Id = 2, Name = "Site Beta", Address = "25 High Road, Leeds", SiteGroupId = 1 }
+            new Site { Id = 1, Name = "Manchester Central", Address = "1 Main Street, Manchester", SiteGroupId = 1 },
+            new Site { Id = 2, Name = "Leeds Headingley", Address = "25 High Road, Leeds", SiteGroupId = 1 },
+            new Site { Id = 3, Name = "Birmingham Broad Street", Address = "10 Broad Street, Birmingham", SiteGroupId = 2 },
+            new Site { Id = 4, Name = "Southampton Docks", Address = "5 Ocean Way, Southampton", SiteGroupId = 2 },
+            new Site { Id = 5, Name = "London Canary Wharf", Address = "30 Canary Wharf, London", SiteGroupId = 3 },
+            new Site { Id = 6, Name = "Norwich City", Address = "14 Castle Meadow, Norwich", SiteGroupId = 3 },
+            new Site { Id = 7, Name = "Bristol Harbourside", Address = "8 Harbourside, Bristol", SiteGroupId = 4 },
+            new Site { Id = 8, Name = "Cardiff Bay", Address = "22 Bay Road, Cardiff", SiteGroupId = 4 }
         );
     }
 }

@@ -19,4 +19,9 @@ public class DashboardDailySummary
     public decimal SaleIncTaxTotal { get; set; }
 
     public int LineCount { get; set; }
+
+    /// <summary>
+    /// References ForecourtDbContext.Sites.Id. Defaults to 1 (primary site).
+    /// </summary>
+    public int SiteId { get; set; } = 1;
 }
