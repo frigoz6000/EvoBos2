@@ -13,9 +13,9 @@ public class DashboardController : ControllerBase
     public DashboardController(EvoBos2DbContext db) => _db = db;
 
     /// <summary>
-    /// Returns last 7 days dashboard stats from the pre-aggregated DashboardDailySummary table.
-    /// Accepts optional siteGroupId (int) and siteId (varchar) query params to filter by site.
-    /// If neither is provided, all sites are included.
+    /// Returns last 7 days dashboard stats from DashboardDailySummary.
+    /// siteId matches Sites.SiteId (= SalesTransactionLines.StoreId).
+    /// siteGroupId resolves to all Sites in that group, then filters by their SiteIds.
     /// </summary>
     [HttpGet]
     public async Task<IActionResult> Get([FromQuery] int? siteGroupId, [FromQuery] string? siteId)
@@ -23,7 +23,7 @@ public class DashboardController : ControllerBase
         var today = DateOnly.FromDateTime(DateTime.Today);
         var sevenDaysAgo = today.AddDays(-6);
 
-        // Resolve the set of varchar SiteIds to filter by
+        // Resolve the set of SiteIds (varchar) to filter DashboardDailySummary
         List<string>? filteredSiteIds = null;
 
         if (!string.IsNullOrEmpty(siteId))
@@ -38,32 +38,11 @@ public class DashboardController : ControllerBase
                 .ToListAsync();
         }
 
-        // DashboardDailySummary uses StoreId (varchar) which corresponds to Sites.SiteId
-        // If no filter, include all; otherwise filter by matching SiteIds
         var query = _db.DashboardDailySummaries
             .Where(s => s.Date >= sevenDaysAgo && s.Date <= today);
 
-        // Note: DashboardDailySummary.SiteId is currently int (default 1).
-        // When site filtering is selected, we return empty data for sites that have no
-        // aggregated records — which is correct since data is currently ingested for one store.
-        // To filter by site we check if the selected site(s) match the aggregated SiteId.
         if (filteredSiteIds != null)
-        {
-            // DashboardDailySummary.SiteId is an int; Sites.SiteId is varchar.
-            // We show data only for sites that have matching StoreId in transactions.
-            // Currently all data is StoreId "1001" → SiteId 1 in summary.
-            // Parse numeric part of selected siteIds and match against int SiteId.
-            var numericIds = filteredSiteIds
-                .Select(s => int.TryParse(s, out var n) ? (int?)n : null)
-                .Where(n => n.HasValue)
-                .Select(n => n!.Value)
-                .ToList();
-
-            if (numericIds.Any())
-                query = query.Where(s => numericIds.Contains(s.SiteId));
-            else
-                query = query.Where(s => false); // no match possible
-        }
+            query = query.Where(s => filteredSiteIds.Contains(s.SiteId));
 
         var summary = await query.ToListAsync();
 

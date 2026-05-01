@@ -21,7 +21,7 @@ public class DashboardDailySummary
     public int LineCount { get; set; }
 
     /// <summary>
-    /// References ForecourtDbContext.Sites.Id. Defaults to 1 (primary site).
+    /// Matches Sites.SiteId (and SalesTransactionLines.StoreId) — identifies which site this row belongs to.
     /// </summary>
-    public int SiteId { get; set; } = 1;
+    public string SiteId { get; set; } = "1001";
 }

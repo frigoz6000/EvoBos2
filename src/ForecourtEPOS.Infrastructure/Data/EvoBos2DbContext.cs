@@ -71,7 +71,7 @@ public partial class EvoBos2DbContext : DbContext
             entity.Property(e => e.DepartmentId).HasMaxLength(50).IsUnicode(false);
             entity.Property(e => e.DepartmentDescription).HasMaxLength(100).IsUnicode(false);
             entity.Property(e => e.SaleIncTaxTotal).HasColumnType("decimal(18, 2)");
-            entity.Property(e => e.SiteId).HasDefaultValue(1);
+            entity.Property(e => e.SiteId).HasMaxLength(50).IsUnicode(false).HasDefaultValue("1001");
         });
 
         modelBuilder.Entity<Customer>(entity =>

@@ -127,10 +127,20 @@ public static class EvoBos2DataSeeder
             UPDATE Sites
             SET SiteGroupId = (ABS(CHECKSUM(NEWID())) % 4) + 1
             WHERE SiteGroupId IS NULL;");
+
+        // Ensure the active store (StoreId '1001' from SalesTransactions) exists as a site
+        // and is assigned to group 1 (North) so dashboard data can be filtered by group/site.
+        await db.Database.ExecuteSqlRawAsync(@"
+            IF NOT EXISTS (SELECT 1 FROM Sites WHERE SiteId = '1001')
+            BEGIN
+                INSERT INTO Sites (SiteId, SiteName, OpeningHour, ClosingHour, Address1, City, SiteGroupId)
+                VALUES ('1001', 'Head Office Store', '06:00', '22:00', '1 Head Office Road', 'London', 1);
+            END");
     }
 
     public static async Task EnsureDashboardSummaryTableAsync(EvoBos2DbContext db)
     {
+        // Create table fresh if it doesn't exist (uses VARCHAR SiteId matching StoreId)
         await db.Database.ExecuteSqlRawAsync(@"
             IF NOT EXISTS (SELECT 1 FROM sys.tables WHERE name = 'DashboardDailySummary')
             BEGIN
@@ -144,28 +154,75 @@ public static class EvoBos2DataSeeder
                     IsFuel          BIT             NOT NULL,
                     SaleIncTaxTotal DECIMAL(18, 2)  NOT NULL,
                     LineCount       INT             NOT NULL,
-                    SiteId          INT             NOT NULL DEFAULT 1,
+                    SiteId          VARCHAR(50)     NOT NULL DEFAULT '1001',
                     CONSTRAINT PK_DashboardDailySummary PRIMARY KEY (Date, DepartmentId, SiteId)
                 );
                 CREATE INDEX IX_DashboardDailySummary_Date ON DashboardDailySummary (Date);
-            END
-            ELSE
+            END");
+
+        // Migrate SiteId from INT to VARCHAR(50) if needed (existing installations).
+        // Handles: drop default constraint, drop PK if exists, alter column, recreate PK.
+        await db.Database.ExecuteSqlRawAsync(@"
+            IF EXISTS (
+                SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS
+                WHERE TABLE_NAME = 'DashboardDailySummary' AND COLUMN_NAME = 'SiteId' AND DATA_TYPE = 'int'
+            )
             BEGIN
-                -- Add SiteId column if it doesn't exist yet (schema migration)
-                IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('DashboardDailySummary') AND name = 'SiteId')
-                BEGIN
-                    -- Drop old PK before altering
-                    ALTER TABLE DashboardDailySummary DROP CONSTRAINT PK_DashboardDailySummary;
-                    ALTER TABLE DashboardDailySummary ADD SiteId INT NOT NULL DEFAULT 1;
-                    ALTER TABLE DashboardDailySummary ADD CONSTRAINT PK_DashboardDailySummary PRIMARY KEY (Date, DepartmentId, SiteId);
-                END
+                TRUNCATE TABLE DashboardDailySummary;
+
+                -- Drop any default constraint on SiteId (auto-named by SQL Server)
+                DECLARE @dfName NVARCHAR(256) = (
+                    SELECT dc.name FROM sys.default_constraints dc
+                    INNER JOIN sys.columns c ON dc.parent_object_id = c.object_id AND dc.parent_column_id = c.column_id
+                    WHERE c.object_id = OBJECT_ID('DashboardDailySummary') AND c.name = 'SiteId'
+                );
+                IF @dfName IS NOT NULL
+                    EXEC('ALTER TABLE DashboardDailySummary DROP CONSTRAINT [' + @dfName + ']');
+
+                -- Drop PK only if it exists
+                DECLARE @pkName NVARCHAR(256) = (
+                    SELECT i.name FROM sys.indexes i WHERE i.object_id = OBJECT_ID('DashboardDailySummary') AND i.is_primary_key = 1
+                );
+                IF @pkName IS NOT NULL
+                    EXEC('ALTER TABLE DashboardDailySummary DROP CONSTRAINT [' + @pkName + ']');
+
+                ALTER TABLE DashboardDailySummary ALTER COLUMN SiteId VARCHAR(50) NOT NULL;
+                ALTER TABLE DashboardDailySummary ADD CONSTRAINT DF_DashboardDailySummary_SiteId DEFAULT '1001' FOR SiteId;
+                ALTER TABLE DashboardDailySummary ADD CONSTRAINT PK_DashboardDailySummary
+                    PRIMARY KEY (Date, DepartmentId, SiteId);
+            END");
+
+        // Add SiteId column if it was missing entirely (older installs without the column)
+        await db.Database.ExecuteSqlRawAsync(@"
+            IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('DashboardDailySummary') AND name = 'SiteId')
+            BEGIN
+                DECLARE @pkName2 NVARCHAR(256) = (
+                    SELECT i.name FROM sys.indexes i WHERE i.object_id = OBJECT_ID('DashboardDailySummary') AND i.is_primary_key = 1
+                );
+                IF @pkName2 IS NOT NULL
+                    EXEC('ALTER TABLE DashboardDailySummary DROP CONSTRAINT [' + @pkName2 + ']');
+                ALTER TABLE DashboardDailySummary ADD SiteId VARCHAR(50) NOT NULL DEFAULT '1001';
+                ALTER TABLE DashboardDailySummary ADD CONSTRAINT PK_DashboardDailySummary
+                    PRIMARY KEY (Date, DepartmentId, SiteId);
+            END");
+
+        // Restore PK if it was lost (e.g. after column migration with no PK re-add)
+        await db.Database.ExecuteSqlRawAsync(@"
+            IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('DashboardDailySummary') AND is_primary_key = 1)
+            BEGIN
+                ALTER TABLE DashboardDailySummary ADD CONSTRAINT PK_DashboardDailySummary
+                    PRIMARY KEY (Date, DepartmentId, SiteId);
             END");
     }
 
-    public static async Task RefreshDashboardSummaryAsync(EvoBos2DbContext db, int siteId = 1)
+    /// <summary>
+    /// Re-aggregates DashboardDailySummary from source SalesTransactionLines, grouped by StoreId.
+    /// StoreId maps to Sites.SiteId so per-site dashboard filtering works.
+    /// </summary>
+    public static async Task RefreshDashboardSummaryAsync(EvoBos2DbContext db)
     {
-        await db.Database.ExecuteSqlAsync($@"
-            DELETE FROM DashboardDailySummary WHERE SiteId = {siteId};
+        await db.Database.ExecuteSqlRawAsync(@"
+            TRUNCATE TABLE DashboardDailySummary;
 
             INSERT INTO DashboardDailySummary
                 (Date, Week, Month, Year, DepartmentId, DepartmentDescription, IsFuel, SaleIncTaxTotal, LineCount, SiteId)
@@ -179,13 +236,13 @@ public static class EvoBos2DataSeeder
                 ISNULL(sd.Fuel, 0)      AS IsFuel,
                 SUM(ISNULL(stl.SaleIncTaxAmount, 0)) AS SaleIncTaxTotal,
                 COUNT(*)                AS LineCount,
-                {siteId}                AS SiteId
+                stl.StoreId             AS SiteId
             FROM SalesTransactionLines stl
             INNER JOIN StockDepartments sd ON stl.DepartmentId = sd.DepartmentId
             INNER JOIN Time t ON t.Date = stl.BusinessDay
             WHERE stl.DepartmentId IS NOT NULL
             GROUP BY stl.BusinessDay, t.Week, t.Month, t.Year,
-                     stl.DepartmentId, sd.DepartmentDescription, sd.Fuel;");
+                     stl.DepartmentId, sd.DepartmentDescription, sd.Fuel, stl.StoreId;");
     }
 
     /// <summary>
