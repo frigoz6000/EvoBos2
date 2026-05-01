@@ -7,10 +7,12 @@ public static class EvoBos2DataSeeder
 {
     public static async Task SeedAsync(EvoBos2DbContext db)
     {
+        db.Database.SetCommandTimeout(300); // 5-minute timeout for all seeding operations
         await EnsureSiteTablesAsync(db);
         await EnsureDashboardSummaryTableAsync(db);
         await RefreshDashboardSummaryAsync(db);
         await MoveDataForwardIfNeededAsync(db);
+        await SeedMultiSiteDashboardDataAsync(db);
 
         var items = await db.StockItems.ToListAsync();
         if (!items.Any()) return;
@@ -288,6 +290,81 @@ public static class EvoBos2DataSeeder
                 SiteId
             FROM DashboardDailySummary
             WHERE Date BETWEEN @SourceFrom AND @MaxDate;");
+    }
+
+    /// <summary>
+    /// Populates DashboardDailySummary for all sites by copying siteId "1001" rows
+    /// and applying a per-row random ±40% factor to SaleIncTaxTotal and LineCount.
+    /// Only runs when no multi-site data exists yet (idempotent on re-start).
+    /// Re-seeds if siteId 1001 data changed (e.g. after a date-shift or refresh).
+    /// </summary>
+    /// <summary>
+    /// Populates DashboardDailySummary for all sites by copying siteId "1001" rows
+    /// and applying a per-row random ±40% factor to SaleIncTaxTotal and LineCount.
+    /// Uses batched C# inserts (25 sites at a time) to avoid SQL Server lock exhaustion.
+    /// Assumes the caller has already set a sufficient command timeout on the DbContext.
+    /// </summary>
+    public static async Task SeedMultiSiteDashboardDataAsync(EvoBos2DbContext db)
+    {
+        // Remove any stale per-site rows in the 7-day window so we can re-seed cleanly.
+        // Historic rows outside that window are left untouched (dashboard doesn't show them).
+        await db.Database.ExecuteSqlRawAsync(@"
+            DELETE FROM DashboardDailySummary
+            WHERE SiteId <> '1001'
+              AND Date >= CAST(DATEADD(DAY, -6, GETDATE()) AS DATE);");
+
+        // Read source data for site 1001 — only the last 7 days (the dashboard window).
+        // The full history can be millions of rows across 200 sites; we only need what
+        // the dashboard query actually uses (Date >= today-6).
+        var cutoff = DateOnly.FromDateTime(DateTime.Today.AddDays(-6));
+        var sourceRows = await db.DashboardDailySummaries
+            .Where(d => d.SiteId == "1001" && d.Date >= cutoff)
+            .AsNoTracking()
+            .ToListAsync();
+
+        if (sourceRows.Count == 0) return;
+
+        // Read all other site IDs
+        var otherSiteIds = await db.Sites
+            .Where(s => s.SiteId != "1001")
+            .Select(s => s.SiteId)
+            .ToListAsync();
+
+        if (otherSiteIds.Count == 0) return;
+
+        var rng = new Random();
+        const int batchSize = 25;
+
+        for (int i = 0; i < otherSiteIds.Count; i += batchSize)
+        {
+            var batch = otherSiteIds.Skip(i).Take(batchSize);
+            var rows = new List<DashboardDailySummary>();
+
+            foreach (var siteId in batch)
+            {
+                foreach (var src in sourceRows)
+                {
+                    double factor = 0.6 + rng.NextDouble() * 0.8; // [0.60, 1.40]
+                    rows.Add(new DashboardDailySummary
+                    {
+                        Date = src.Date,
+                        Week = src.Week,
+                        Month = src.Month,
+                        Year = src.Year,
+                        DepartmentId = src.DepartmentId,
+                        DepartmentDescription = src.DepartmentDescription,
+                        IsFuel = src.IsFuel,
+                        SaleIncTaxTotal = Math.Round((decimal)(src.SaleIncTaxTotal * (decimal)factor), 2),
+                        LineCount = Math.Max(1, (int)Math.Round(src.LineCount * factor)),
+                        SiteId = siteId,
+                    });
+                }
+            }
+
+            await db.DashboardDailySummaries.AddRangeAsync(rows);
+            await db.SaveChangesAsync();
+            db.ChangeTracker.Clear();
+        }
     }
 
     private static string GenerateBarcode(string itemId)
